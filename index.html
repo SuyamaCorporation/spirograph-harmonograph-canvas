@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>スピログラフ 調和振子</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #030307; }
+  input[type=range] { accent-color: #e879f9; }
+  .panel { background: rgba(3,3,7,0.96); border: 1px solid rgba(232,121,249,0.25); }
+  canvas { display: block; }
+</style>
+</head>
+<body class="text-gray-100 overflow-hidden select-none" style="background:#030307;">
+
+<div class="flex h-screen w-screen">
+  <div class="flex-1 relative" id="canvasWrap">
+    <canvas id="canvas"></canvas>
+    <div class="absolute bottom-3 left-3 text-xs text-fuchsia-400 opacity-60 font-mono pointer-events-none" id="timeDisp">t = 0.00</div>
+  </div>
+
+  <aside class="panel w-72 flex flex-col gap-3 p-4 overflow-y-auto shrink-0 text-sm">
+    <h1 class="text-base font-bold text-fuchsia-400 border-b border-fuchsia-900 pb-2">
+      スピログラフ / 調和振子
+    </h1>
+
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">振幅 A1: <span id="a1v" class="text-fuchsia-300 font-mono">200</span></label>
+      <input type="range" id="a1" min="20" max="350" step="5" value="200" class="w-full">
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">振幅 A2: <span id="a2v" class="text-fuchsia-300 font-mono">180</span></label>
+      <input type="range" id="a2" min="20" max="350" step="5" value="180" class="w-full">
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">周波数 f1: <span id="f1v" class="text-fuchsia-300 font-mono">2</span></label>
+      <input type="range" id="f1" min="1" max="6" step="0.25" value="2" class="w-full">
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">周波数 f2: <span id="f2v" class="text-fuchsia-300 font-mono">3</span></label>
+      <input type="range" id="f2" min="1" max="6" step="0.25" value="3" class="w-full">
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">
+        位相差 φ: <span id="phv" class="text-fuchsia-300 font-mono">π/2</span>
+      </label>
+      <input type="range" id="ph" min="0" max="6.2832" step="0.0524" value="1.5708" class="w-full">
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">
+        減衰 λ: <span id="dmpv" class="text-fuchsia-300 font-mono">0.0010</span>
+      </label>
+      <input type="range" id="dmp" min="0" max="0.01" step="0.0001" value="0.001" class="w-full">
+    </div>
+    <div>
+      <label class="block text-xs text-gray-400 mb-1">
+        速度: <span id="spv" class="text-fuchsia-300 font-mono">1.0</span>
+      </label>
+      <input type="range" id="sp" min="0.1" max="5" step="0.1" value="1.0" class="w-full">
+    </div>
+
+    <!-- Playback -->
+    <div class="flex gap-2 mt-1">
+      <button id="playBtn" class="flex-1 text-xs py-1.5 bg-fuchsia-900 hover:bg-fuchsia-700 rounded transition" aria-label="再生">▶ 再生</button>
+      <button id="pauseBtn" class="flex-1 text-xs py-1.5 bg-gray-800 hover:bg-gray-700 rounded transition" aria-label="停止">⏸</button>
+      <button id="resetBtn" class="flex-1 text-xs py-1.5 bg-gray-800 hover:bg-gray-700 rounded transition" aria-label="リセット">↺</button>
+    </div>
+
+    <!-- Presets -->
+    <div class="border-t border-fuchsia-900 pt-2">
+      <p class="text-xs text-gray-400 mb-2">プリセット</p>
+      <div class="grid grid-cols-2 gap-1">
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="200" data-a2="200" data-f1="1" data-f2="1" data-ph="1.5708" data-dmp="0">円</button>
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="200" data-a2="200" data-f1="2" data-f2="1" data-ph="1.5708" data-dmp="0">8の字</button>
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="200" data-a2="180" data-f1="2" data-f2="3" data-ph="0.7854" data-dmp="0.0005">蝶</button>
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="220" data-a2="200" data-f1="3" data-f2="4" data-ph="0.5236" data-dmp="0.0008">花</button>
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="200" data-a2="200" data-f1="5" data-f2="4" data-ph="1.0472" data-dmp="0.001">渦</button>
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="180" data-a2="220" data-f1="2" data-f2="5" data-ph="0.3927" data-dmp="0.002">螺旋花</button>
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="200" data-a2="200" data-f1="3" data-f2="2" data-ph="0" data-dmp="0">3:2 リサジュー</button>
+        <button class="preset text-xs px-2 py-1.5 bg-gray-800 hover:bg-gray-700 rounded"
+          data-a1="200" data-a2="200" data-f1="5" data-f2="3" data-ph="1.5708" data-dmp="0.003">減衰星</button>
+      </div>
+    </div>
+
+    <div class="text-xs text-gray-500 mt-auto">
+      <p>線数: <span id="lineCount" class="text-fuchsia-300 font-mono">0</span></p>
+    </div>
+  </aside>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvasWrap');
+
+let A1=200, A2=180, f1=2, f2=3, ph=Math.PI/2, dmp=0.001, spd=1.0;
+let t = 0;
+let playing = true;
+let trail = [];
+let hue = 0;
+let animId = null;
+let lineCount = 0;
+
+function resize() {
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+
+function getPos(t) {
+  const decay = Math.exp(-dmp * t);
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const x = cx + A1 * decay * Math.sin(f1 * t + ph);
+  const y = cy + A2 * decay * Math.sin(f2 * t);
+  return { x, y };
+}
+
+function frame() {
+  animId = requestAnimationFrame(frame);
+
+  if (!playing) {
+    // Still redraw trail
+    redraw();
+    return;
+  }
+
+  const steps = Math.ceil(spd * 3);
+  for (let s = 0; s < steps; s++) {
+    t += 0.01 * spd;
+    const pos = getPos(t);
+    hue = (t * 8) % 360;
+    trail.push({ ...pos, hue });
+    lineCount++;
+  }
+
+  // Trim trail for performance
+  if (trail.length > 12000) trail = trail.slice(trail.length - 10000);
+
+  redraw();
+  document.getElementById('timeDisp').textContent = `t = ${t.toFixed(2)}`;
+  document.getElementById('lineCount').textContent = lineCount;
+}
+
+function redraw() {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = 'rgba(3,3,7,0.04)';
+  ctx.fillRect(0, 0, W, H);
+
+  if (trail.length < 2) return;
+
+  // Draw trail in batches
+  for (let i = 1; i < trail.length; i++) {
+    const alpha = Math.min(1, i / Math.min(trail.length, 500));
+    const p = trail[i-1], q = trail[i];
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.strokeStyle = `hsla(${q.hue}, 100%, 70%, ${alpha * 0.9})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // Current point glow
+  if (playing && trail.length > 0) {
+    const last = trail[trail.length - 1];
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 4, 0, Math.PI*2);
+    ctx.fillStyle = `hsl(${hue}, 100%, 80%)`;
+    ctx.fill();
+
+    // Glow
+    const grd = ctx.createRadialGradient(last.x, last.y, 0, last.x, last.y, 12);
+    grd.addColorStop(0, `hsla(${hue}, 100%, 70%, 0.6)`);
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 12, 0, Math.PI*2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+  }
+}
+
+function fullRedraw() {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#030307';
+  ctx.fillRect(0, 0, W, H);
+  if (trail.length < 2) return;
+  for (let i = 1; i < trail.length; i++) {
+    const alpha = Math.min(1, i / Math.min(trail.length, 300));
+    const p = trail[i-1], q = trail[i];
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.strokeStyle = `hsla(${q.hue}, 100%, 70%, ${alpha})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+}
+
+function resetAll() {
+  t = 0; trail = []; hue = 0; lineCount = 0;
+  ctx.fillStyle = '#030307';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+// Controls
+const sliders = {
+  a1: v => { A1 = parseInt(v); document.getElementById('a1v').textContent = A1; resetAll(); },
+  a2: v => { A2 = parseInt(v); document.getElementById('a2v').textContent = A2; resetAll(); },
+  f1: v => { f1 = parseFloat(v); document.getElementById('f1v').textContent = f1; resetAll(); },
+  f2: v => { f2 = parseFloat(v); document.getElementById('f2v').textContent = f2; resetAll(); },
+  ph: v => { ph = parseFloat(v); document.getElementById('phv').textContent = (ph/Math.PI).toFixed(2)+'π'; resetAll(); },
+  dmp: v => { dmp = parseFloat(v); document.getElementById('dmpv').textContent = dmp.toFixed(4); resetAll(); },
+  sp: v => { spd = parseFloat(v); document.getElementById('spv').textContent = spd.toFixed(1); },
+};
+Object.entries(sliders).forEach(([id, fn]) => {
+  document.getElementById(id).addEventListener('input', e => fn(e.target.value));
+});
+
+document.getElementById('playBtn').addEventListener('click', () => { playing = true; });
+document.getElementById('pauseBtn').addEventListener('click', () => { playing = false; });
+document.getElementById('resetBtn').addEventListener('click', () => { resetAll(); playing = true; });
+
+document.querySelectorAll('.preset').forEach(btn => {
+  btn.addEventListener('click', () => {
+    A1 = parseFloat(btn.dataset.a1); A2 = parseFloat(btn.dataset.a2);
+    f1 = parseFloat(btn.dataset.f1); f2 = parseFloat(btn.dataset.f2);
+    ph = parseFloat(btn.dataset.ph); dmp = parseFloat(btn.dataset.dmp);
+    document.getElementById('a1').value = A1;
+    document.getElementById('a2').value = A2;
+    document.getElementById('f1').value = f1;
+    document.getElementById('f2').value = f2;
+    document.getElementById('ph').value = ph;
+    document.getElementById('dmp').value = dmp;
+    document.getElementById('a1v').textContent = A1;
+    document.getElementById('a2v').textContent = A2;
+    document.getElementById('f1v').textContent = f1;
+    document.getElementById('f2v').textContent = f2;
+    document.getElementById('phv').textContent = (ph/Math.PI).toFixed(2) + 'π';
+    document.getElementById('dmpv').textContent = dmp.toFixed(4);
+    resetAll(); playing = true;
+  });
+});
+
+window.addEventListener('resize', () => { resize(); resetAll(); });
+resize();
+frame();
+</script>
+</body>
+</html>
